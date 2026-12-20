@@ -682,7 +682,10 @@ A small helper saves typing:
 
 ```bash
 API=http://127.0.0.1:8000
-post() { curl -s -X POST "$API$1" -H 'Content-Type: application/json' ${3:+-H "Idempotency-Key: $3"} -d "${2:-{}}"; echo; }
+post() {   # post PATH [JSON_BODY] [IDEMPOTENCY_KEY]
+  local body="${2:-}"; [ -n "$body" ] || body='{}'
+  curl -s -X POST "$API$1" -H 'Content-Type: application/json' ${3:+-H "Idempotency-Key: $3"} -d "$body"; echo
+}
 get()  { curl -s "$API$1"; echo; }
 ```
 
