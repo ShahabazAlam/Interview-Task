@@ -8,9 +8,12 @@ week of traffic replays in about two seconds.
 
 ![Dashboard during the Wednesday vision burst](docs/dashboard.png)
 
+New to the code? Read the **[developer guide](docs/GUIDE.md)**: architecture,
+every module, every test, and step-by-step scenarios to test it by hand.
+
 ## Quick start
 
-Requirements: Python 3.10+, and Node `^22.22` or `^24.15` for the dashboard.
+Requirements: Python 3.10+, and Node `^20.19`, `^22.12` or `24+` for the dashboard.
 
 ```bash
 # Backend
@@ -56,7 +59,7 @@ backend/
     api.py        HTTP API (FastAPI)
   scripts/replay.py   trace cleaning, replay, report
   tests/              43 tests
-frontend/         Angular 22 dashboard (one standalone component)
+frontend/         Angular 21 dashboard (one standalone component)
 data/01a_trace.csv
 docs/
   decisions.md        every decision and assumption, with reasons
@@ -159,7 +162,9 @@ the clock).
 
 ## Time
 
-<!-- TODO (Shahabaz): fill in honestly. -->
-- Started: ____
-- Finished: ____
-- Hours actually worked (including time with AI tools): ____
+- Received: 17 Dec 2026, about 11:30 IST
+- Started: 19 Dec 2026, 09:13 IST (first commit)
+- Finished: 20 Dec 2026, about 3:00 IST
+- Hours actually worked (including time with AI tools): about 9 hours,
+  spread over several days. This is well over the 3-hour cap: part of it
+  went into understanding the problem and the data before writing code.
