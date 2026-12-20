@@ -1,0 +1,190 @@
+<header class="top">
+  <div class="brand">
+    <h1>GPU Job Broker</h1>
+    <span class="muted">Northwind Labs · simulated</span>
+  </div>
+
+  <div class="clock">
+    <span class="label">Simulated time (UTC)</span>
+    <strong>{{ summary()?.now | date: 'EEE d MMM, HH:mm' : 'UTC' }}</strong>
+  </div>
+
+  <div class="controls">
+    <button (click)="advance(10)" [disabled]="busy() || playing()">+10 min</button>
+    <button (click)="advance(60)" [disabled]="busy() || playing()">+1 h</button>
+    <button (click)="advance(1440)" [disabled]="busy() || playing()">+1 day</button>
+    <button class="primary" (click)="togglePlay()">{{ playing() ? 'Pause' : 'Play' }}</button>
+  </div>
+</header>
+
+@if (error(); as msg) {
+  <div class="banner" role="alert">{{ msg }}</div>
+}
+
+<main>
+  <!-- Headline numbers -->
+  <section class="kpis">
+    <div class="kpi"><span>Queued</span><strong>{{ summary()?.jobs?.queued ?? '–' }}</strong></div>
+    <div class="kpi"><span>Running</span><strong>{{ summary()?.jobs?.running ?? '–' }}</strong></div>
+    <div class="kpi">
+      <span>Nodes alive</span><strong>{{ summary()?.nodes_alive ?? '–' }} <small>/ {{ maxNodes }}</small></strong>
+    </div>
+    <div class="kpi">
+      <span>GPUs in use</span><strong>{{ summary()?.gpus_used ?? '–' }} <small>/ {{ summary()?.gpus_total ?? 0 }}</small></strong>
+    </div>
+    <div class="kpi"><span>Cost so far</span><strong>{{ summary()?.cost_total ?? 0 | number: '1.2-2' }} $</strong></div>
+    <div class="kpi" [class.warn]="(summary()?.idle_share ?? 0) > 0.3">
+      <span>Idle share of cost</span><strong>{{ summary()?.idle_share ?? 0 | percent: '1.0-0' }}</strong>
+    </div>
+  </section>
+
+  <div class="grid">
+    <!-- Nodes -->
+    <section class="card nodes">
+      <h2>Nodes <span class="muted">({{ nodes().length }} of {{ maxNodes }} slots)</span></h2>
+      <div class="node-grid">
+        @for (n of nodes(); track n.id) {
+          <article class="node" [style.border-top-color]="colour(n.team)">
+            <div class="node-head">
+              <strong>{{ n.id }}</strong>
+              <span class="pill" [class]="'pill ' + n.status">{{ n.status }}</span>
+            </div>
+            <div class="muted small">{{ n.type }} · <span [style.color]="colour(n.team)">{{ n.team }}</span></div>
+            <div class="gpus" [attr.aria-label]="n.used_gpus + ' of ' + n.total_gpus + ' GPUs in use'">
+              @for (used of gpuCells(n); track $index) {
+                <span class="gpu" [class.used]="used" [style.background]="used ? colour(n.team) : null"></span>
+              }
+            </div>
+            <div class="small node-foot">
+              <span>{{ n.used_gpus }}/{{ n.total_gpus }} GPUs</span>
+              <span>{{ n.cost_so_far | number: '1.2-2' }} $</span>
+            </div>
+            @if (n.idle_minutes !== null && n.status === 'ready') {
+              <div class="small idle">idle {{ n.idle_minutes }} min</div>
+            }
+          </article>
+        }
+        @for (s of emptySlots(); track $index) {
+          <div class="node empty">free slot</div>
+        }
+      </div>
+    </section>
+
+    <!-- Queue -->
+    <section class="card">
+      <h2>Queue <span class="muted">({{ queue().length }})</span></h2>
+      @if (queue().length === 0) {
+        <p class="muted">Nothing waiting.</p>
+      } @else {
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Job</th><th>Team</th><th>GPUs</th><th>Priority</th><th>Waiting</th><th></th></tr></thead>
+            <tbody>
+              @for (j of queue(); track j.id) {
+                <tr>
+                  <td class="mono">{{ j.id }}</td>
+                  <td><span class="dot" [style.background]="colour(j.team)"></span>{{ j.team }}</td>
+                  <td>{{ j.gpus }}</td>
+                  <td><span [class]="'prio ' + j.priority">{{ j.priority }}</span></td>
+                  <td [class.late]="j.wait_minutes > 10">{{ j.wait_minutes }} min</td>
+                  <td><button class="link" (click)="cancel(j)">Cancel</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+
+  <div class="grid">
+    <!-- Cost -->
+    <section class="card">
+      <h2>Cost per team <span class="muted">(all time)</span></h2>
+      @if (cost(); as c) {
+        <table>
+          <thead><tr><th>Team</th><th>Jobs</th><th>GPU-h</th><th class="bar-col">Busy / idle</th><th>Total</th></tr></thead>
+          <tbody>
+            @for (t of c.teams; track t.team) {
+              <tr>
+                <td><span class="dot" [style.background]="colour(t.team)"></span>{{ t.team }}</td>
+                <td>{{ t.jobs }}</td>
+                <td>{{ t.gpu_hours | number: '1.1-1' }}</td>
+                <td class="bar-col">
+                  <div class="bar" [style.width.%]="(t.total_cost / maxTeamCost()) * 100"
+                       [attr.title]="'busy ' + (t.busy_cost | number: '1.2-2') + ' $, idle ' + (t.idle_cost | number: '1.2-2') + ' $'">
+                    <span class="busy" [style.flex]="t.busy_cost" [style.background]="colour(t.team)"></span>
+                    <span class="idle-part" [style.flex]="t.idle_cost"></span>
+                  </div>
+                </td>
+                <td class="num">{{ t.total_cost | number: '1.2-2' }} $</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="muted">No cost yet.</td></tr>
+            }
+          </tbody>
+          @if (c.teams.length) {
+            <tfoot>
+              <tr>
+                <td>Total</td><td>{{ c.total.jobs }}</td><td>{{ c.total.gpu_hours | number: '1.1-1' }}</td>
+                <td class="muted small">idle {{ c.total.idle_cost | number: '1.2-2' }} $ ({{ c.total.idle_share | percent: '1.0-0' }})</td>
+                <td class="num">{{ c.total.total_cost | number: '1.2-2' }} $</td>
+              </tr>
+            </tfoot>
+          }
+        </table>
+        <p class="muted small">Idle = boot time, empty time and unused GPUs on a node. It is charged to the team the node belongs to.</p>
+      }
+    </section>
+
+    <!-- Running + submit -->
+    <section class="card">
+      <h2>Running <span class="muted">({{ running().length }})</span></h2>
+      @if (running().length === 0) {
+        <p class="muted">No job running.</p>
+      } @else {
+        <div class="scroll short">
+          <table>
+            <thead><tr><th>Job</th><th>Team</th><th>GPUs</th><th>Node</th><th>Waited</th><th></th></tr></thead>
+            <tbody>
+              @for (j of running(); track j.id) {
+                <tr>
+                  <td class="mono">{{ j.id }}</td>
+                  <td><span class="dot" [style.background]="colour(j.team)"></span>{{ j.team }}</td>
+                  <td>{{ j.gpus }}</td>
+                  <td class="mono">{{ j.node_id }}</td>
+                  <td>{{ j.wait_minutes }} min</td>
+                  <td><button class="link" (click)="cancel(j)">Cancel</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <h2 class="spaced">Submit a job</h2>
+      <form class="submit" (ngSubmit)="submit()">
+        <label>Team <input name="team" [(ngModel)]="form.team" required maxlength="64" /></label>
+        <label>GPUs
+          <select name="gpus" [(ngModel)]="form.gpus">
+            @for (g of gpuChoices; track g) { <option [ngValue]="g">{{ g }}</option> }
+          </select>
+        </label>
+        <label>Estimate (min) <input name="est" type="number" min="1" [(ngModel)]="form.estimated_minutes" required /></label>
+        <label>Priority
+          <select name="prio" [(ngModel)]="form.priority">
+            @for (p of priorities; track p) { <option [ngValue]="p">{{ p }}</option> }
+          </select>
+        </label>
+        <label title="Simulation only: the job ends by itself after this many minutes">
+          Runs for (min) <input name="act" type="number" min="1" [(ngModel)]="form.actual_minutes" />
+        </label>
+        <button class="primary" type="submit">Submit</button>
+      </form>
+    </section>
+  </div>
+</main>
+
+<footer class="muted small">
+  API {{ apiBase }} · policy {{ summary()?.policy ?? '–' }} · refreshes every 2 s
+</footer>

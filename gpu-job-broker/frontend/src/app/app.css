@@ -1,0 +1,83 @@
+:host { display: block; max-width: 1280px; margin: 0 auto; padding: 0 20px 32px; }
+
+.top {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  flex-wrap: wrap; padding: 18px 0; border-bottom: 1px solid var(--line);
+}
+.brand h1 { margin: 0; font-size: 20px; }
+.clock { display: flex; flex-direction: column; }
+.clock .label { font-size: 12px; color: var(--muted); }
+.clock strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.controls { display: flex; gap: 8px; }
+
+.banner {
+  margin-top: 12px; padding: 10px 14px; border-radius: 8px;
+  background: #fef2f2; color: #991b1b; border: 1px solid #fecaca;
+}
+
+.kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 18px 0; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.kpi span { display: block; font-size: 12px; color: var(--muted); }
+.kpi strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.kpi small { font-size: 14px; color: var(--muted); font-weight: 500; }
+.kpi.warn strong { color: #b45309; }
+
+.grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-bottom: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+h2 { margin: 0 0 12px; font-size: 15px; }
+h2.spaced { margin-top: 22px; }
+
+.node-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.node {
+  border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: 10px;
+  padding: 10px; display: flex; flex-direction: column; gap: 6px; background: #fff;
+}
+.node.empty {
+  border-style: dashed; border-top-width: 1px; color: var(--muted); font-size: 12px;
+  align-items: center; justify-content: center; min-height: 110px; background: transparent;
+}
+.node-head { display: flex; justify-content: space-between; align-items: center; }
+.node-foot { display: flex; justify-content: space-between; color: var(--muted); }
+.gpus { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.gpu { height: 14px; border-radius: 3px; background: #e5e7eb; }
+.idle { color: #b45309; }
+
+.pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #e5e7eb; }
+.pill.ready { background: #dcfce7; color: #166534; }
+.pill.booting { background: #e0f2fe; color: #075985; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { padding: 6px 8px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
+tfoot td { font-weight: 600; border-bottom: none; border-top: 1px solid var(--line); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.late { color: #b91c1c; font-weight: 600; }
+.scroll { max-height: 340px; overflow: auto; }
+.scroll.short { max-height: 200px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+.prio { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #f1f5f9; }
+.prio.high { background: #fee2e2; color: #991b1b; }
+.prio.low { color: var(--muted); }
+
+.bar-col { width: 40%; }
+.bar { display: flex; height: 12px; border-radius: 4px; overflow: hidden; min-width: 2px; }
+.bar .idle-part { background: repeating-linear-gradient(45deg, #e5e7eb, #e5e7eb 3px, #cbd5e1 3px, #cbd5e1 6px); }
+
+.submit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: end; }
+.submit label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+
+.muted { color: var(--muted); font-weight: 400; }
+.small { font-size: 12px; }
+footer { margin-top: 8px; }
+
+@media (max-width: 900px) {
+  .kpis { grid-template-columns: repeat(3, 1fr); }
+  .grid { grid-template-columns: 1fr; }
+  .submit { grid-template-columns: 1fr 1fr; }
+}
+
+/* Inputs fill their grid cell instead of using the browser's default width. */
+.submit input, .submit select { width: 100%; min-width: 0; }
+.submit button { height: 34px; }
