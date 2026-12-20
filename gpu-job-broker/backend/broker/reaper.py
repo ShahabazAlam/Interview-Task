@@ -104,6 +104,10 @@ class IdleReaper:
                 and n.idle_since is not None and n.team not in protected_teams]
         return min(idle, key=lambda n: (n.idle_since, n.id), default=None)
 
+    def attach(self, node_id: str, ev: Event) -> None:
+        """Re-link an idle_check event loaded from storage after a restart."""
+        self._checks[node_id] = ev
+
     def _cancel_check(self, node_id: str) -> None:
         ev = self._checks.pop(node_id, None)
         if ev is not None:

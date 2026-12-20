@@ -20,7 +20,6 @@ Why lazy cancellation:
 from __future__ import annotations
 
 import heapq
-import itertools
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -63,7 +62,8 @@ class SimClock:
         """
         self.now: float = start
         self._heap: list[Event] = []
-        self._seq = itertools.count()
+        # Plain int (not itertools.count) so it can be saved and restored.
+        self.next_seq = 0
 
     def schedule(self, at: float, kind: str, **payload: Any) -> Event:
         """Add an event at an absolute time.
@@ -77,9 +77,19 @@ class SimClock:
         Returns:
             The event, so the caller can cancel it later.
         """
-        ev = Event(max(at, self.now), next(self._seq), kind, payload)
+        ev = Event(max(at, self.now), self.next_seq, kind, payload)
+        self.next_seq += 1
         heapq.heappush(self._heap, ev)
         return ev
+
+    def restore(self, ev: Event) -> None:
+        """Put back an event loaded from storage, keeping its time and seq.
+
+        Used after a restart, so pending events fire exactly as they
+        would have without the restart.
+        """
+        heapq.heappush(self._heap, ev)
+        self.next_seq = max(self.next_seq, ev.seq + 1)
 
     def schedule_in(self, delay: float, kind: str, **payload: Any) -> Event:
         """Add an event ``delay`` seconds from now. See ``schedule``."""

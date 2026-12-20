@@ -22,7 +22,6 @@ gives exactly the same run, which keeps replays and tests reproducible.
 """
 from __future__ import annotations
 
-import itertools
 import random
 from dataclasses import dataclass
 
@@ -96,7 +95,7 @@ class FakeProvider:
         """
         self.rng = random.Random(seed)
         self.cfg = config or ProviderConfig()
-        self._ids = itertools.count(1)
+        self.next_id = 1   # plain int so it can be saved
         self.alive: set[str] = set()
         self.outage_until: float = -1.0
         self.launches = 0
@@ -137,7 +136,8 @@ class FakeProvider:
             self.capacity_failures += 1
             raise CapacityUnavailable(type_name)
 
-        node_id = f"n-{next(self._ids):04d}"
+        node_id = f"n-{self.next_id:04d}"
+        self.next_id += 1
         self.alive.add(node_id)
 
         # About 3% of nodes never become ready. They still bill until the
@@ -147,6 +147,34 @@ class FakeProvider:
 
         boot = self.rng.uniform(self.cfg.boot_min_s, self.cfg.boot_max_s)
         return LaunchResult(node_id, True, now + boot)
+
+    def state(self) -> dict:
+        """Everything needed to rebuild this provider after a restart.
+
+        In real life the cloud keeps running while our service is down.
+        Here the fake provider lives in our process, so its state (which
+        nodes are alive, the outage window, even the random generator)
+        is saved with ours. After a restart the nodes are still alive and
+        billing, as the exercise requires.
+        """
+        version, internal, gauss = self.rng.getstate()
+        return {"rng": [version, list(internal), gauss], "next_id": self.next_id,
+                "alive": sorted(self.alive), "outage_until": self.outage_until,
+                "launches": self.launches, "capacity_failures": self.capacity_failures,
+                "config": vars(self.cfg)}
+
+    @classmethod
+    def from_state(cls, st: dict) -> "FakeProvider":
+        """Rebuild a provider saved with ``state``."""
+        p = cls(config=ProviderConfig(**st["config"]))
+        version, internal, gauss = st["rng"]
+        p.rng.setstate((version, tuple(internal), gauss))
+        p.next_id = st["next_id"]
+        p.alive = set(st["alive"])
+        p.outage_until = st["outage_until"]
+        p.launches = st["launches"]
+        p.capacity_failures = st["capacity_failures"]
+        return p
 
     def terminate_node(self, node_id: str) -> None:
         """Give a node back; billing stops.

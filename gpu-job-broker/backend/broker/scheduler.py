@@ -48,7 +48,6 @@ Provider failures
 """
 from __future__ import annotations
 
-import itertools
 import math
 from collections import defaultdict
 from dataclasses import dataclass
@@ -73,6 +72,8 @@ class BrokerConfig:
         scarce_slots: When this few node slots (or fewer) are left, new
             nodes are sized for the team's whole queued demand instead of
             just the one job, so the 10-node limit is used efficiently.
+        sim_epoch: Real-world UTC time that simulated time 0 stands for.
+            Only used to show readable dates in the API and the UI.
     """
 
     idle_timeout_s: float = 10 * 60
@@ -81,6 +82,7 @@ class BrokerConfig:
     backoff_initial_s: float = 60
     backoff_max_s: float = 15 * 60
     scarce_slots: int = 3
+    sim_epoch: str = "2025-03-03T00:00:00+00:00"
 
 
 class Broker:
@@ -107,7 +109,9 @@ class Broker:
         """
         if config is not None and config.policy not in ("fair", "fifo"):
             raise ValueError(f"unknown policy {config.policy}")
-        self.clock = clock or SimClock()
+        # `is not None`, not `or`: SimClock defines __len__, so a clock with
+        # no events yet is falsy and `or` would silently replace it.
+        self.clock = clock if clock is not None else SimClock()
         self.provider = provider
         self.cfg = config or BrokerConfig()
         self.jobs: dict[str, Job] = {}
@@ -116,7 +120,7 @@ class Broker:
         self.reaper = IdleReaper(self.clock, self.cfg.idle_timeout_s)
         self._by_key: dict[str, str] = {}        # idempotency key -> job id
         self._end_events: dict[str, Event] = {}  # job id -> its job_end event
-        self._job_seq = itertools.count(1)
+        self.next_job_no = 1                     # plain int so it can be saved
         self._backoff_s = 0.0
         self._no_launch_until = -math.inf
         self._retry_event: Event | None = None
@@ -155,10 +159,11 @@ class Broker:
             raise ValueError(f"gpus must be one of {ALLOWED_GPUS}, got {gpus}")
         if estimated_minutes <= 0:
             raise ValueError("estimated_minutes must be positive")
-        job = Job(id=f"j-{next(self._job_seq):06d}", team=team, gpus=gpus,
+        job = Job(id=f"j-{self.next_job_no:06d}", team=team, gpus=gpus,
                   estimated_minutes=estimated_minutes, priority=Priority(priority),
                   submitted_at=self.clock.now, idempotency_key=idempotency_key,
                   sim_actual_minutes=sim_actual_minutes, sim_outcome=sim_outcome)
+        self.next_job_no += 1
         self.jobs[job.id] = job
         self.queue[job.id] = None
         if idempotency_key is not None:
@@ -202,6 +207,21 @@ class Broker:
         """Handle events until none are left (end of a replay)."""
         while (t := self.clock.peek_time()) is not None:
             self.clock.run_until(t, self.handle)
+
+    def attach_event(self, ev: Event) -> None:
+        """Re-link an event loaded from storage to whoever owns it.
+
+        Some events are remembered so they can be cancelled later (a job's
+        end, a node's idle check, the backoff retry). After a restart the
+        loaded events must be linked again, or cancelling would miss them.
+        """
+        self.clock.restore(ev)
+        if ev.kind == "job_end":
+            self._end_events[ev.payload["job_id"]] = ev
+        elif ev.kind == "idle_check":
+            self.reaper.attach(ev.payload["node_id"], ev)
+        elif ev.kind == "retry":
+            self._retry_event = ev
 
     # ------------------------------------------------------------------
     # Event handling
