@@ -43,6 +43,7 @@ export class App {
   // UI state.
   readonly error = signal<string | null>(null);
   readonly busy = signal(false);
+  readonly submitting = signal(false);
   readonly playing = signal(false);
   readonly apiBase = API_BASE;
   readonly maxNodes = MAX_NODES;
@@ -62,6 +63,14 @@ export class App {
   readonly emptySlots = computed(() =>
     Array.from({ length: Math.max(0, MAX_NODES - this.nodes().length) }));
 
+  /**
+   * Idempotency key for the job being submitted. It is kept until the
+   * server confirms the job, so retrying after an error re-sends the same
+   * key and cannot create a second job; only a confirmed submit starts a
+   * new key. Same parameters on purpose (a new click after success) is a
+   * new job, as it should be: teams may run identical jobs.
+   */
+  private submitKey = crypto.randomUUID();
   private colourOf = new Map<string, string>();
   private playTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -120,11 +129,20 @@ export class App {
   }
 
   submit(): void {
+    if (this.submitting()) return;   // ignore double clicks while in flight
     const body: SubmitRequest = { ...this.form, team: this.form.team.trim() };
     if (!body.actual_minutes) body.actual_minutes = null;
-    this.api.submit(body, crypto.randomUUID()).subscribe({
-      next: () => this.refresh(),
-      error: (e) => this.showError(e),
+    this.submitting.set(true);
+    this.api.submit(body, this.submitKey).subscribe({
+      next: () => {
+        this.submitKey = crypto.randomUUID();   // confirmed: next submit is a new job
+        this.submitting.set(false);
+        this.refresh();
+      },
+      error: (e) => {
+        this.submitting.set(false);             // keep the key: a retry is the same job
+        this.showError(e);
+      },
     });
   }
 

@@ -101,7 +101,11 @@ export class BrokerApi {
     return this.http.get<CostReport>(`${API_BASE}/cost`);
   }
 
-  /** Each submit gets a fresh key, so a double click cannot create two jobs. */
+  /**
+   * Submit a job. `key` is the Idempotency-Key: sending the same key again
+   * (for example a retry after a timeout) returns the first job instead of
+   * creating a second one.
+   */
   submit(body: SubmitRequest, key: string): Observable<Job> {
     return this.http.post<Job>(`${API_BASE}/jobs`, body, { headers: { 'Idempotency-Key': key } });
   }

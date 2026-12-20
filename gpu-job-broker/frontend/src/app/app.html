@@ -179,7 +179,9 @@
         <label title="Simulation only: the job ends by itself after this many minutes">
           Runs for (min) <input name="act" type="number" min="1" [(ngModel)]="form.actual_minutes" />
         </label>
-        <button class="primary" type="submit">Submit</button>
+        <button class="primary" type="submit" [disabled]="submitting()">
+          {{ submitting() ? 'Submitting…' : 'Submit' }}
+        </button>
       </form>
     </section>
   </div>
