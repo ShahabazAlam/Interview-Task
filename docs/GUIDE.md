@@ -85,7 +85,7 @@ Requirements: **Python 3.10+**. For the dashboard: **Node `^20.19`,
 `^22.12` or `24+`** (the dashboard uses Angular 21).
 
 ```bash
-cd gpu-job-broker/backend
+cd backend
 python3 -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt   # fastapi, uvicorn, httpx, pytest
@@ -96,11 +96,11 @@ Run the API and the dashboard in two terminals:
 
 ```bash
 # terminal 1
-cd gpu-job-broker/backend && source venv/bin/activate
+cd backend && source venv/bin/activate
 uvicorn broker.api:app --reload          # http://127.0.0.1:8000, docs at /docs
 
 # terminal 2
-cd gpu-job-broker/frontend
+cd frontend
 npm install
 npm start                                # http://localhost:4200
 ```
@@ -141,10 +141,10 @@ file to start from a clean state.**
    models.py: Job, Node, NodeType, enums. Imported by everything, imports nothing.
 ```
 
-Folder layout:
+Folder layout (repository root):
 
 ```
-gpu-job-broker/
+./
   backend/
     broker/
       models.py      data shapes only
